@@ -51,7 +51,10 @@ def analyze(entries, top_n=10):
 
 
 def _requests_per_hour(entries):
-    buckets = Counter(e["time"].strftime("%H:00") for e in entries)
+    # Bucket by date AND hour: bucketing on "%H:00" alone merged every
+    # day's 13:00 traffic into one bar, so a multi-day log reported
+    # per-hour-of-day sums instead of per-hour counts.
+    buckets = Counter(e["time"].strftime("%Y-%m-%d %H:00") for e in entries)
     return [
         {"hour": hour, "count": buckets[hour]}
         for hour in sorted(buckets)

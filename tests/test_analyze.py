@@ -47,6 +47,23 @@ def test_requests_per_hour_sums_to_total():
     assert hours == sorted(hours)
 
 
+def test_requests_per_hour_keeps_days_separate():
+    # Two requests in the same hour on different days must land in two
+    # buckets: bucketing on hour-of-day alone merged them into one
+    # "13:00" bar with count 2.
+    entries = [
+        _entry("/a", ip="203.0.113.21"),
+        _entry("/b", ip="203.0.113.21"),
+    ]
+    entries[0]["time"] = datetime(2026, 10, 3, 13, 2, 11, tzinfo=timezone.utc)
+    entries[1]["time"] = datetime(2026, 10, 4, 13, 5, 22, tzinfo=timezone.utc)
+    hourly = analyze(entries)["requests_per_hour"]
+    assert hourly == [
+        {"hour": "2026-10-03 13:00", "count": 1},
+        {"hour": "2026-10-04 13:00", "count": 1},
+    ]
+
+
 def test_scanner_flagged():
     scanners = report["scanners"]
     assert len(scanners) == 1
