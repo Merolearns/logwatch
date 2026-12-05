@@ -67,6 +67,34 @@ def test_dash_request_burst_counts_as_entries():
     assert skipped == 0
 
 
+def test_parse_escaped_quotes_in_referer_and_agent():
+    # Apache escapes '"' inside header-derived fields as \" so log
+    # lines can't be forged. A parser that stops at the first quote
+    # drops the referer line as malformed and truncates the agent.
+    import io
+
+    referer_line = (
+        r'203.0.113.21 - - [03/Oct/2026:13:02:11 +0000] "GET / HTTP/1.1" '
+        r'200 12 "http://example.com/\"x\"" "curl/8.5.0"'
+    )
+    e = parse_line(referer_line)
+    assert e["referer"] == 'http://example.com/"x"'
+    assert e["agent"] == "curl/8.5.0"
+
+    agent_line = (
+        r'203.0.113.21 - - [03/Oct/2026:13:02:11 +0000] "GET / HTTP/1.1" '
+        r'200 12 "-" "Mozilla/5.0 \"test\" agent"'
+    )
+    e = parse_line(agent_line)
+    assert e["agent"] == 'Mozilla/5.0 "test" agent'
+
+    entries, skipped = parse_stream(
+        io.StringIO(referer_line + "\n" + agent_line + "\n")
+    )
+    assert len(entries) == 2
+    assert skipped == 0
+
+
 def test_parse_dash_size_becomes_zero():
     e = parse_line(
         '203.0.113.21 - - [03/Oct/2026:13:02:11 +0000] "HEAD / HTTP/1.1" '

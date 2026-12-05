@@ -12,13 +12,23 @@ from datetime import datetime
 # itself was unparseable -- TLS to an HTTP port, scanner garbage) and
 # protocol-less requests like "GET /". Dropping those lines would hide
 # exactly the traffic this tool exists to spot.
+# The referer/agent groups are escape-aware: Apache escapes '"' and
+# '\' inside header-derived fields as \" and \\ so lines can't be
+# forged, and a plain [^"]* stops at the first escaped quote -- the
+# line then fails to parse (referer) or the agent is silently
+# truncated at the backslash.
 COMBINED_RE = re.compile(
     r'(?P<ip>\S+) \S+ (?P<user>\S+) '
     r'\[(?P<time>[^\]]+)\] '
     r'"(?:(?P<method>\S+) (?P<path>\S+)(?: (?P<protocol>[^"]*))?|-)" '
     r'(?P<status>\d{3}) (?P<size>\S+) '
-    r'"(?P<referer>[^"]*)" "(?P<agent>[^"]*)"'
+    r'"(?P<referer>(?:\\.|[^"\\])*)" "(?P<agent>(?:\\.|[^"\\])*)"'
 )
+
+
+def _unescape(value):
+    """Undo Apache's log escaping of '"' and '\\' in a quoted field."""
+    return re.sub(r'\\(["\\])', r"\1", value)
 
 TIME_FORMAT = "%d/%b/%Y:%H:%M:%S %z"
 
@@ -35,6 +45,8 @@ def parse_line(line):
         return None
 
     entry = match.groupdict()
+    entry["referer"] = _unescape(entry["referer"])
+    entry["agent"] = _unescape(entry["agent"])
     # "-" request lines and protocol-less requests leave these unset;
     # "-" keeps downstream code (top paths, probe matching) safe
     entry["method"] = entry["method"] or "-"
