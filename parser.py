@@ -8,10 +8,14 @@ import re
 from datetime import datetime
 
 # https://httpd.apache.org/docs/2.4/logs.html#combined
+# The request group also accepts "-" (logged when the request line
+# itself was unparseable -- TLS to an HTTP port, scanner garbage) and
+# protocol-less requests like "GET /". Dropping those lines would hide
+# exactly the traffic this tool exists to spot.
 COMBINED_RE = re.compile(
     r'(?P<ip>\S+) \S+ (?P<user>\S+) '
     r'\[(?P<time>[^\]]+)\] '
-    r'"(?P<method>\S+) (?P<path>\S+) (?P<protocol>[^"]*)" '
+    r'"(?:(?P<method>\S+) (?P<path>\S+)(?: (?P<protocol>[^"]*))?|-)" '
     r'(?P<status>\d{3}) (?P<size>\S+) '
     r'"(?P<referer>[^"]*)" "(?P<agent>[^"]*)"'
 )
@@ -31,6 +35,11 @@ def parse_line(line):
         return None
 
     entry = match.groupdict()
+    # "-" request lines and protocol-less requests leave these unset;
+    # "-" keeps downstream code (top paths, probe matching) safe
+    entry["method"] = entry["method"] or "-"
+    entry["path"] = entry["path"] or "-"
+    entry["protocol"] = entry["protocol"] or "-"
     try:
         entry["time"] = datetime.strptime(entry["time"], TIME_FORMAT)
     except ValueError:

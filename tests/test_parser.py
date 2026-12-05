@@ -2,7 +2,7 @@
 
 import os
 
-from parser import parse_file, parse_line
+from parser import parse_file, parse_line, parse_stream
 
 SAMPLE = os.path.join(os.path.dirname(__file__), "access.log.sample")
 
@@ -26,6 +26,45 @@ def test_parse_valid_line():
     assert "Chrome/126.0.0.0" in e["agent"]
     assert (e["time"].year, e["time"].month, e["time"].day) == (2026, 10, 3)
     assert e["time"].hour == 13
+
+
+def test_parse_dash_request_line():
+    # servers log "-" as the request when the request line itself was
+    # unparseable (TLS to an HTTP port, scanner garbage) -- those 400s
+    # are real traffic and must not vanish into the skipped count
+    e = parse_line(
+        '198.51.100.7 - - [03/Oct/2026:13:02:11 +0000] "-" '
+        '400 157 "-" "-"'
+    )
+    assert e["ip"] == "198.51.100.7"
+    assert e["status"] == 400
+    assert e["method"] == "-"
+    assert e["path"] == "-"
+    assert e["protocol"] == "-"
+
+
+def test_parse_protocol_less_request():
+    # HTTP/0.9-style requests have no protocol token: "GET /"
+    e = parse_line(
+        '198.51.100.7 - - [03/Oct/2026:13:02:11 +0000] "GET /" '
+        '400 157 "-" "curl/8.5.0"'
+    )
+    assert e["method"] == "GET"
+    assert e["path"] == "/"
+    assert e["protocol"] == "-"
+    assert e["status"] == 400
+
+
+def test_dash_request_burst_counts_as_entries():
+    import io
+
+    line = (
+        '198.51.100.7 - - [03/Oct/2026:13:02:11 +0000] "-" '
+        '400 157 "-" "-"\n'
+    )
+    entries, skipped = parse_stream(io.StringIO(line * 5))
+    assert len(entries) == 5
+    assert skipped == 0
 
 
 def test_parse_dash_size_becomes_zero():
