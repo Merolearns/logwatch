@@ -1,7 +1,7 @@
 """Tests for the aggregation / flagging logic, using the sample log."""
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote
 
 from analyze import analyze, render_html, render_text
@@ -59,8 +59,29 @@ def test_requests_per_hour_keeps_days_separate():
     entries[1]["time"] = datetime(2026, 10, 4, 13, 5, 22, tzinfo=timezone.utc)
     hourly = analyze(entries)["requests_per_hour"]
     assert hourly == [
-        {"hour": "2026-10-03 13:00", "count": 1},
-        {"hour": "2026-10-04 13:00", "count": 1},
+        {"hour": "2026-10-03 13:00 +0000", "count": 1},
+        {"hour": "2026-10-04 13:00 +0000", "count": 1},
+    ]
+
+
+def test_requests_per_hour_keeps_dst_fallback_hours_separate():
+    # On fall-back day 01:00 happens twice, an hour apart (-0700 then
+    # -0800). Bucketing on the formatted wall-clock string merged
+    # both into one bar with double count.
+    entries = [
+        _entry("/a", ip="203.0.113.21"),
+        _entry("/b", ip="203.0.113.21"),
+    ]
+    entries[0]["time"] = datetime(
+        2026, 11, 1, 1, 30, tzinfo=timezone(timedelta(hours=-7))
+    )
+    entries[1]["time"] = datetime(
+        2026, 11, 1, 1, 30, tzinfo=timezone(timedelta(hours=-8))
+    )
+    hourly = analyze(entries)["requests_per_hour"]
+    assert hourly == [
+        {"hour": "2026-11-01 01:00 -0700", "count": 1},
+        {"hour": "2026-11-01 01:00 -0800", "count": 1},
     ]
 
 

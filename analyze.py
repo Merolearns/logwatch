@@ -51,12 +51,18 @@ def analyze(entries, top_n=10):
 
 
 def _requests_per_hour(entries):
-    # Bucket by date AND hour: bucketing on "%H:00" alone merged every
-    # day's 13:00 traffic into one bar, so a multi-day log reported
-    # per-hour-of-day sums instead of per-hour counts.
-    buckets = Counter(e["time"].strftime("%Y-%m-%d %H:00") for e in entries)
+    # Bucket by the floored aware datetime, not its formatted string:
+    # "%H:00" alone merged every day's 13:00 into one bar, and even
+    # date + hour merges the two 01:00 hours on DST fall-back day
+    # (-0700, then -0800). Aware datetimes compare by instant, so
+    # sorted() stays chronological; the offset in the label keeps
+    # the two fall-back bars distinguishable.
+    buckets = Counter(
+        e["time"].replace(minute=0, second=0, microsecond=0)
+        for e in entries
+    )
     return [
-        {"hour": hour, "count": buckets[hour]}
+        {"hour": hour.strftime("%Y-%m-%d %H:00 %z"), "count": buckets[hour]}
         for hour in sorted(buckets)
     ]
 
