@@ -258,6 +258,14 @@ def test_plus_encoded_union_select_flagged_as_probe():
     assert probes[0]["path"] == "/search?q=1+UNION+SELECT+1,2,3--"
 
 
+def test_union_all_select_flagged_as_probe():
+    # the ALL variant is the more common sqlmap payload; it used to
+    # slip past the bare 'union select' pattern entirely
+    entries = [_entry("/search?q=1+UNION+ALL+SELECT+password+FROM+users--")]
+    probes = analyze(entries)["probes"]
+    assert len(probes) == 1
+
+
 def test_plain_path_not_flagged():
     entries = [_entry("/about")]
     assert analyze(entries)["probes"] == []

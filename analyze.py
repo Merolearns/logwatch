@@ -17,7 +17,9 @@ RATE_WINDOW_SECONDS = 60
 # Deliberately naive signatures. Anything matching gets flagged for a human
 # to look at; this is a first pass, not a WAF.
 PROBE_PATTERNS = [
-    re.compile(r"union\s+select", re.IGNORECASE),
+    # UNION ALL SELECT is at least as common in sqlmap-style payloads
+    # as the bare form; without the optional ALL it sailed past
+    re.compile(r"union\s+(?:all\s+)?select", re.IGNORECASE),
     re.compile(r"\.\./"),
     re.compile(r"<\s*script", re.IGNORECASE),
 ]
