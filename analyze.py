@@ -20,7 +20,9 @@ PROBE_PATTERNS = [
     # UNION ALL SELECT is at least as common in sqlmap-style payloads
     # as the bare form; without the optional ALL it sailed past
     re.compile(r"union\s+(?:all\s+)?select", re.IGNORECASE),
-    re.compile(r"\.\./"),
+    # Windows/IIS traversal uses backslashes; ..%5c decodes to ..\
+    # and sailed past the forward-slash-only pattern
+    re.compile(r"\.\.[/\\]"),
     re.compile(r"<\s*script", re.IGNORECASE),
 ]
 

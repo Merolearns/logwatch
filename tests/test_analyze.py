@@ -248,6 +248,14 @@ def test_single_encoded_traversal_still_flagged():
     assert len(analyze(entries)["probes"]) == 1
 
 
+def test_backslash_traversal_flagged_as_probe():
+    # IIS/Windows traversal uses ..\ -- raw or %5c-encoded, it is the
+    # same attack as ../ and used to go unflagged
+    for path in (r"/static/..\..\windows\win.ini",
+                 "/static/..%5c..%5cetc%5cpasswd"):
+        assert len(analyze([_entry(path)])["probes"]) == 1
+
+
 def test_plus_encoded_union_select_flagged_as_probe():
     # '+' means a space in a query string, so '1+UNION+SELECT' is the
     # same injection as '1 UNION SELECT' -- unquote alone leaves the
